@@ -1312,48 +1312,6 @@ def chat_page():
                 st.error(
                     f"Unable to send the report: {exc}"
                 )
-<box border radius="lg" padding={3} gap={2}>
-  <row align="center" gap={2}>
-    <icon name="folder" color="#E5A000"/>
-    **Medical-Chatbox/**
-  </row>
-  <row align="center" gap={2}>
-    <icon name="file-code" color="#3B82F6"/>
-    `app.py` <badge color="success">Updated</badge>
-  </row>
-  <row align="center" gap={2}>
-    <icon name="file-text" color="#16A34A"/>
-    `requirements.txt` <badge color="success">Updated</badge>
-  </row>
-</box>
-
-<box border radius="xl" padding={3} gap={3}>
-  <row align="center" justify="between">
-    **MediCare AI**
-    <badge color="success">Report centre</badge>
-  </row>
-  <title size="xl" color="#2563EB">Medical Report</title>
-  <text color="secondary" size="xs">PERSONAL HEALTH REPORT</text>
-  <divider color="subtle"/>
-  <row align="center" gap={2}>
-    <icon name="file-pdf" color="#DC2626" size="2xl"/>
-    <box flex="1" gap={0}>
-      **MediCare_AI_Medical_Report.pdf**
-      <caption>Patient details + conversation record</caption>
-    </box>
-  </row>
-  <box background="#EFF6FF" radius="lg" padding={3} gap={2}>
-    <row align="center" gap={2}>
-      <icon name="download" color="#2563EB"/>
-      **Download Medical Report**
-    </row>
-    <row align="center" gap={2}>
-      <icon name="mail" color="#2563EB"/>
-      **Send Report to Email**
-    </row>
-  </box>
-  <caption>Illustrative preview of the new feature.</caption>
-</box>
 
     api_key = read_setting("GROQ_API_KEY")
 
