@@ -387,159 +387,189 @@ def load_css():
 
     st.markdown("""
     <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
 
-    @import url(
-    'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap'
-    );
-
-    html, body, .stApp, h1, h2, h3, p,
-    label, input, textarea, button {
-
+    html, body, .stApp, h1, h2, h3, p, label, input, textarea, button {
         font-family: 'Poppins', sans-serif;
     }
 
     .stApp {
-
-        background: linear-gradient(
-            180deg,
-            #effbfa 0%,
-            #ffffff 340px
-        );
-
-        color: #15373a;
+        background: linear-gradient(135deg, #eef2ff, #fdf2f8, #eff6ff);
+        color: #1e293b;
     }
 
     .block-container {
-
-        max-width: 900px;
-        padding-top: 2.5rem;
+        max-width: 1000px;
+        padding-top: 2rem;
     }
 
+    /* Header */
     .hero {
-
-        background: linear-gradient(
-            120deg,
-            #0b7f78,
-            #2bbcae
-        );
-
+        background: linear-gradient(120deg, #2563eb, #7c3aed, #db2777);
         border-radius: 22px;
-        padding: 26px 30px;
-        margin-bottom: 20px;
-
-        box-shadow:
-        0 12px 30px rgba(15,157,148,.22);
+        padding: 30px;
+        margin-bottom: 22px;
+        box-shadow: 0 12px 30px rgba(99,102,241,0.25);
     }
 
     .hero h1 {
-
-        color: white;
-        font-size: 1.8rem;
+        color: white !important;
+        font-size: 2rem;
+        font-weight: 800;
     }
 
     .hero p {
-
-        color: #e8fffc;
+        color: #f5f3ff !important;
+        font-size: 1rem;
     }
 
+    /* Form */
     [data-testid="stForm"] {
-
-        background: white;
-        border: 1px solid #d3efec;
+        background: #ffffff;
+        border: 2px solid #dbeafe;
         border-radius: 22px;
         padding: 26px;
-
-        box-shadow:
-        0 8px 28px rgba(21,55,58,.07);
+        box-shadow: 0 10px 30px rgba(59,130,246,0.10);
     }
 
-    .stButton > button {
+    [data-testid="stForm"] h2,
+    [data-testid="stForm"] h3 {
+        color: #4338ca;
+    }
 
-        width: 100%;
+    /* Input fields */
+    .stTextInput input,
+    .stNumberInput input,
+    .stTextArea textarea {
+        background: #f8faff !important;
+        color: #172554 !important;
+        border: 1.5px solid #c7d2fe !important;
+        border-radius: 12px !important;
+    }
+
+    .stSelectbox [data-baseweb="select"] {
+        background: #f8faff;
         border-radius: 12px;
-        border: 1px solid #9ad8d2;
+    }
 
-        background: white;
-        color: #0b6d67;
+    label, .stMarkdown, .stCaption {
+        color: #334155 !important;
+    }
+
+    /* Buttons */
+    .stButton > button {
+        width: 100%;
+        border-radius: 13px;
+        border: 1px solid #93c5fd;
+        background: linear-gradient(120deg, #eff6ff, #f5f3ff);
+        color: #3730a3 !important;
+        font-weight: 600;
+        transition: all 0.2s ease;
+    }
+
+    .stButton > button:hover {
+        background: linear-gradient(120deg, #2563eb, #7c3aed);
+        color: white !important;
+        border-color: #7c3aed;
     }
 
     .stFormSubmitButton > button {
-
-        background: #0f9d94;
-        color: white;
+        background: linear-gradient(120deg, #2563eb, #7c3aed) !important;
+        color: white !important;
+        border: none !important;
         border-radius: 14px;
-        font-weight: 600;
+        font-weight: 700;
+        padding: 12px;
     }
 
-    [data-testid="stSidebar"] {
+    .stFormSubmitButton > button:hover {
+        background: linear-gradient(120deg, #1d4ed8, #6d28d9) !important;
+    }
 
-        background: #f2fbfa;
-        border-right: 1px solid #d3efec;
+    /* Sidebar */
+    [data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #dbeafe, #ede9fe, #fce7f3);
+        border-right: 2px solid #c4b5fd;
+    }
+
+    [data-testid="stSidebar"] h3,
+    [data-testid="stSidebar"] h4 {
+        color: #4338ca;
     }
 
     .card {
-
         background: white;
-        border: 1px solid #d3efec;
+        border: 2px solid #c7d2fe;
         border-radius: 16px;
-        padding: 14px 16px;
+        padding: 16px;
         margin-bottom: 12px;
+        color: #334155;
+        box-shadow: 0 5px 15px rgba(99,102,241,0.08);
     }
 
     .card b {
-
-        color: #0b6d67;
+        color: #4f46e5;
     }
 
+    /* Medical disclaimer */
     .disclaimer {
-
-        background: #fff8e8;
-        border: 1px solid #f3dfa9;
+        background: #fff7ed;
+        border: 1.5px solid #fdba74;
+        border-left: 6px solid #f97316;
         border-radius: 14px;
-        padding: 12px 16px;
-        color: #6b5310;
+        padding: 14px 18px;
+        color: #9a3412;
+        margin-bottom: 18px;
     }
 
-    [class*="st-key-msg_user"]
-    [data-testid="stChatMessage"] {
-
+    /* User chat bubble */
+    [class*="st-key-msg_user"] [data-testid="stChatMessage"] {
         flex-direction: row-reverse;
         margin-left: auto;
         width: fit-content;
         max-width: 82%;
-        background: #d6f3f0;
+        background: #dbeafe;
+        border: 1px solid #93c5fd;
         border-radius: 20px 6px 20px 20px;
-        padding: 12px 16px;
-    }
-
-    [class*="st-key-msg_assistant"]
-    [data-testid="stChatMessage"] {
-
-        max-width: 92%;
-        background: white;
-        border: 1px solid #d3efec;
-        border-radius: 6px 20px 20px 20px;
         padding: 14px 18px;
     }
 
-    @media (max-width: 640px) {
+    /* AI chat bubble */
+    [class*="st-key-msg_assistant"] [data-testid="stChatMessage"] {
+        max-width: 92%;
+        background: #ffffff;
+        border: 1.5px solid #c4b5fd;
+        border-radius: 6px 20px 20px 20px;
+        padding: 15px 18px;
+        box-shadow: 0 4px 15px rgba(99,102,241,0.08);
+    }
 
+    /* Chat input */
+    [data-testid="stChatInput"] {
+        background: white;
+        border: 2px solid #a5b4fc;
+        border-radius: 16px;
+    }
+
+    [data-testid="stAlert"] {
+        border-radius: 14px;
+    }
+
+    @media (max-width: 640px) {
         .hero {
             padding: 20px;
         }
 
         .hero h1 {
-            font-size: 1.35rem;
+            font-size: 1.5rem;
         }
 
         [data-testid="stForm"] {
             padding: 16px;
         }
     }
-
     </style>
     """, unsafe_allow_html=True)
-
 
 def hero(title, subtitle):
 
