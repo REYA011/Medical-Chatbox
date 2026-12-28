@@ -1086,3 +1086,20 @@ def main():
 if __name__ == "__main__":
 
     main()
+
+import smtplib
+from io import BytesIO
+from datetime import datetime
+from email.message import EmailMessage
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle
+)
