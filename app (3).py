@@ -1,0 +1,1058 @@
+# -*- coding: utf-8 -*-
+"""MediCare AI - run with: streamlit run app.py"""
+
+import html
+import os
+import re
+import unicodedata
+
+import streamlit as st
+
+from groq import (
+    APIConnectionError,
+    APIStatusError,
+    AuthenticationError,
+    Groq,
+    RateLimitError
+)
+
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+
+MODELS = [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b"
+]
+
+MAX_INPUT_CHARS = 2000
+HISTORY_LIMIT = 12
+
+EMERGENCY_NUMBERS = "112 or 108 in India"
+MENTAL_HEALTH_LINE = "Tele-MANAS 14416"
+
+GENDERS = [
+    "Female",
+    "Male",
+    "Non-binary",
+    "Prefer not to say"
+]
+
+THYROID_STATUS = [
+    "Yes",
+    "No",
+    "Not Sure"
+]
+
+THYROID_TYPES = [
+    "Not Applicable",
+    "Hypothyroidism",
+    "Hyperthyroidism",
+    "Other"
+]
+
+EMERGENCY_PATTERNS = [
+    r"chest (pain|pressure|tightness)",
+    r"heart attack",
+    r"short(ness)? of breath",
+    r"slurred speech",
+    r"seizure|convulsion",
+    r"unconscious|faint(ed|ing)",
+    r"(can'?t|cannot|unable to|difficulty|trouble) breath",
+    r"severe bleeding",
+    r"thyroid storm",
+    r"anaphyla",
+    r"overdose"
+]
+
+CRISIS_PATTERNS = [
+    r"suicid",
+    r"kill(ing)? myself",
+    r"want to die",
+    r"end(ing)? my (own )?life",
+    r"self[- ]?harm"
+]
+
+
+def detect_urgency(text):
+
+    cleaned = text.lower().replace("\u2019", "'")
+
+    if any(re.search(p, cleaned) for p in CRISIS_PATTERNS):
+        return "crisis"
+
+    if any(re.search(p, cleaned) for p in EMERGENCY_PATTERNS):
+        return "emergency"
+
+    return None
+
+
+def show_alert(level):
+
+    if level == "crisis":
+
+        st.error(
+            "Please seek immediate support. "
+            "Call Tele-MANAS 14416 or emergency services 112."
+        )
+
+    elif level == "emergency":
+
+        st.error(
+            "Possible medical emergency. "
+            "Call 112 or 108 immediately."
+        )
+
+def valid_name(name):
+
+    if not 2 <= len(name) <= 60:
+        return False
+
+    if not any(c.isalpha() for c in name):
+        return False
+
+    return all(
+        c.isalpha()
+        or unicodedata.category(c).startswith("M")
+        or c in " .'-"
+        for c in name
+    )
+
+
+def valid_email(email):
+
+    pattern = (
+        r"[A-Za-z0-9._%+\-]+@"
+        r"[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*"
+        r"\.[A-Za-z]{2,}"
+    )
+
+    return (
+        len(email) <= 254
+        and re.fullmatch(pattern, email) is not None
+    )
+
+
+def validate_profile(p):
+
+    errors = []
+
+    if not valid_name(p["name"]):
+        errors.append("Enter a valid full name.")
+
+    if p["age"] is None:
+        errors.append("Enter your age.")
+
+    elif not 1 <= p["age"] <= 120:
+        errors.append("Age must be between 1 and 120.")
+
+    if not valid_email(p["email"]):
+        errors.append("Enter a valid email address.")
+
+    if p["thyroid"] not in THYROID_STATUS:
+        errors.append("Select thyroid condition.")
+
+    elif (
+        p["thyroid"] == "Yes"
+        and p["thyroid_type"] == "Not Applicable"
+    ):
+        errors.append("Select your thyroid type.")
+
+    if len(p["concern"]) < 3:
+        errors.append("Enter your current health concern.")
+
+    return errors
+
+def read_setting(name):
+
+    try:
+        value = st.secrets.get(name)
+
+    except Exception:
+        value = None
+
+    return str(value or os.getenv(name, "")).strip()
+
+
+def build_system_prompt(p):
+
+    fields = [
+        ("Age", p["age"]),
+        ("Gender", p["gender"]),
+        ("Occupation", p["occupation"]),
+        ("Height", p["height"]),
+        ("Weight", p["weight"]),
+        ("Medical Conditions", p["conditions"]),
+        ("Thyroid Condition", p["thyroid"]),
+        ("Thyroid Type", p["thyroid_type"]),
+        ("Allergies", p["allergies"]),
+        ("Lifestyle", p["lifestyle"]),
+        ("Current Concern", p["concern"])
+    ]
+
+    profile = "\n".join(
+        f"- {key}: {value}"
+        for key, value in fields
+        if value not in (None, "")
+    )
+
+    return f"""
+You are MediCare AI, a medical information assistant.
+
+Your responsibilities:
+
+1. Answer general medical questions.
+2. Explain diseases and symptoms.
+3. Provide thyroid health awareness.
+4. Explain TSH, T3 and T4 tests.
+5. Explain hypothyroidism and hyperthyroidism.
+6. Provide general healthy lifestyle information.
+
+SAFETY RULES:
+
+- Never provide a confirmed diagnosis.
+- Never prescribe medicines or dosages.
+- Never advise stopping medication.
+- Recommend doctor consultation when necessary.
+- Explain that symptoms alone cannot confirm thyroid disease.
+- For emergencies, advise immediate medical help.
+- For self-harm concerns, provide crisis support.
+
+Use simple language and personalize answers
+only when relevant to the user's profile.
+
+USER PROFILE:
+
+{profile}
+"""
+
+
+def stream_reply(api_key, model, profile, messages):
+
+    client = Groq(
+        api_key=api_key,
+        timeout=60.0,
+        max_retries=2
+    )
+
+    history = [
+        {
+            "role": m["role"],
+            "content": m["content"]
+        }
+        for m in messages[-HISTORY_LIMIT:]
+    ]
+
+    options = {}
+
+    if model.startswith("openai/gpt-oss"):
+        options = {
+            "reasoning_effort": "low",
+            "include_reasoning": False
+        }
+
+    stream = client.chat.completions.create(
+
+        model=model,
+
+        messages=[
+            {
+                "role": "system",
+                "content": build_system_prompt(profile)
+            }
+        ] + history,
+
+        temperature=0.3,
+        max_completion_tokens=2048,
+        stream=True,
+        **options
+    )
+
+    for chunk in stream:
+
+        if chunk.choices and chunk.choices[0].delta.content:
+
+            yield chunk.choices[0].delta.content
+
+def friendly_error(exc):
+
+    if isinstance(exc, AuthenticationError):
+        return "Invalid Groq API key. Check your API key."
+
+    if isinstance(exc, RateLimitError):
+        return "Rate limit reached. Please try again later."
+
+    if isinstance(exc, APIConnectionError):
+        return "Connection error. Check your internet."
+
+    if isinstance(exc, APIStatusError):
+
+        if exc.status_code == 404:
+            return "Model unavailable. Select another model."
+
+        return f"Groq error: {exc.status_code}"
+
+    return "Something went wrong. Please try again."
+
+
+def new_chat_record():
+
+    return {
+        "messages": [],
+        "error": None
+    }
+
+
+def init_state():
+
+    defaults = {
+        "page": "details",
+        "profile": None,
+        "chats": [new_chat_record()],
+        "current": 0
+    }
+
+    for key, value in defaults.items():
+
+        if key not in st.session_state:
+            st.session_state[key] = value
+
+
+def current_chat():
+
+    return st.session_state.chats[
+        st.session_state.current
+    ]
+
+
+def add_user_message(text):
+
+    text = text.strip()[:MAX_INPUT_CHARS]
+
+    if not text:
+        return
+
+    chat = current_chat()
+
+    chat["error"] = None
+
+    chat["messages"].append({
+
+        "role": "user",
+        "content": text,
+        "alert": detect_urgency(text)
+
+    })
+
+
+def clear_chat():
+
+    st.session_state.chats[
+        st.session_state.current
+    ] = new_chat_record()
+
+
+def start_new_chat():
+
+    if not current_chat()["messages"]:
+        return
+
+    st.session_state.chats.append(
+        new_chat_record()
+    )
+
+    st.session_state.current = (
+        len(st.session_state.chats) - 1
+    )
+
+
+def open_chat(index):
+
+    st.session_state.current = index
+
+
+def edit_details():
+
+    st.session_state.page = "details"
+
+
+def erase_everything():
+
+    st.session_state.clear()
+
+
+def retry():
+
+    current_chat()["error"] = None
+
+def load_css():
+
+    st.markdown("""
+    <style>
+
+    @import url(
+    'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap'
+    );
+
+    html, body, .stApp, h1, h2, h3, p,
+    label, input, textarea, button {
+
+        font-family: 'Poppins', sans-serif;
+    }
+
+    .stApp {
+
+        background: linear-gradient(
+            180deg,
+            #effbfa 0%,
+            #ffffff 340px
+        );
+
+        color: #15373a;
+    }
+
+    .block-container {
+
+        max-width: 900px;
+        padding-top: 2.5rem;
+    }
+
+    .hero {
+
+        background: linear-gradient(
+            120deg,
+            #0b7f78,
+            #2bbcae
+        );
+
+        border-radius: 22px;
+        padding: 26px 30px;
+        margin-bottom: 20px;
+
+        box-shadow:
+        0 12px 30px rgba(15,157,148,.22);
+    }
+
+    .hero h1 {
+
+        color: white;
+        font-size: 1.8rem;
+    }
+
+    .hero p {
+
+        color: #e8fffc;
+    }
+
+    [data-testid="stForm"] {
+
+        background: white;
+        border: 1px solid #d3efec;
+        border-radius: 22px;
+        padding: 26px;
+
+        box-shadow:
+        0 8px 28px rgba(21,55,58,.07);
+    }
+
+    .stButton > button {
+
+        width: 100%;
+        border-radius: 12px;
+        border: 1px solid #9ad8d2;
+
+        background: white;
+        color: #0b6d67;
+    }
+
+    .stFormSubmitButton > button {
+
+        background: #0f9d94;
+        color: white;
+        border-radius: 14px;
+        font-weight: 600;
+    }
+
+    [data-testid="stSidebar"] {
+
+        background: #f2fbfa;
+        border-right: 1px solid #d3efec;
+    }
+
+    .card {
+
+        background: white;
+        border: 1px solid #d3efec;
+        border-radius: 16px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+    }
+
+    .card b {
+
+        color: #0b6d67;
+    }
+
+    .disclaimer {
+
+        background: #fff8e8;
+        border: 1px solid #f3dfa9;
+        border-radius: 14px;
+        padding: 12px 16px;
+        color: #6b5310;
+    }
+
+    [class*="st-key-msg_user"]
+    [data-testid="stChatMessage"] {
+
+        flex-direction: row-reverse;
+        margin-left: auto;
+        width: fit-content;
+        max-width: 82%;
+        background: #d6f3f0;
+        border-radius: 20px 6px 20px 20px;
+        padding: 12px 16px;
+    }
+
+    [class*="st-key-msg_assistant"]
+    [data-testid="stChatMessage"] {
+
+        max-width: 92%;
+        background: white;
+        border: 1px solid #d3efec;
+        border-radius: 6px 20px 20px 20px;
+        padding: 14px 18px;
+    }
+
+    @media (max-width: 640px) {
+
+        .hero {
+            padding: 20px;
+        }
+
+        .hero h1 {
+            font-size: 1.35rem;
+        }
+
+        [data-testid="stForm"] {
+            padding: 16px;
+        }
+    }
+
+    </style>
+    """, unsafe_allow_html=True)
+
+
+def hero(title, subtitle):
+
+    st.markdown(
+        f'<div class="hero"><h1>{html.escape(title)}</h1>'
+        f'<p>{html.escape(subtitle)}</p></div>',
+        unsafe_allow_html=True
+    )
+
+
+def disclaimer():
+
+    st.markdown(
+        f'<div class="disclaimer">'
+        f'⚠️ <b>Medical disclaimer:</b> '
+        f'{DISCLAIMER}</div>',
+        unsafe_allow_html=True
+    )
+
+def details_page():
+
+    old = st.session_state.profile or {}
+
+    hero(
+        "🩺 MediCare AI",
+        "Your health education assistant. Tell us a little about you."
+    )
+
+    disclaimer()
+
+    st.info(
+        "No account or database is required. "
+        "Your details stay in this session's memory. "
+        "Health details and messages are sent to Groq API "
+        "for generating responses. Name and email are not sent."
+    )
+
+    def index_of(options, key):
+
+        return (
+            options.index(old[key])
+            if old.get(key) in options
+            else None
+        )
+
+    with st.form("patient_form"):
+
+        st.subheader("👤 Personal Information")
+
+        st.caption("Fields marked * are required.")
+
+        c1, c2 = st.columns(2)
+
+        name = c1.text_input(
+            "Full Name *",
+            value=old.get("name", ""),
+            max_chars=60
+        )
+
+        age = c2.number_input(
+            "Age *",
+            min_value=1,
+            max_value=120,
+            step=1,
+            value=old.get("age")
+        )
+
+        email = c1.text_input(
+            "Email Address *",
+            value=old.get("email", ""),
+            max_chars=254
+        )
+
+        gender = c2.selectbox(
+            "Gender (optional)",
+            GENDERS,
+            index=index_of(GENDERS, "gender"),
+            placeholder="Select"
+        )
+
+        occupation = st.text_input(
+            "Occupation (optional)",
+            value=old.get("occupation", ""),
+            max_chars=80
+        )
+
+        c3, c4 = st.columns(2)
+
+        height = c3.number_input(
+            "Height in cm (optional)",
+            min_value=30.0,
+            max_value=250.0,
+            value=old.get("height"),
+            step=1.0
+        )
+
+        weight = c4.number_input(
+            "Weight in kg (optional)",
+            min_value=2.0,
+            max_value=300.0,
+            value=old.get("weight"),
+            step=1.0
+        )
+
+        st.subheader("📋 Medical Background")
+
+        conditions = st.text_area(
+            "Existing Medical Conditions (optional)",
+            value=old.get("conditions", ""),
+            max_chars=500
+        )
+
+        c5, c6 = st.columns(2)
+
+        thyroid = c5.selectbox(
+            "Thyroid Condition *",
+            THYROID_STATUS,
+            index=index_of(THYROID_STATUS, "thyroid"),
+            placeholder="Select"
+        )
+
+        thyroid_type = c6.selectbox(
+            "Thyroid Type",
+            THYROID_TYPES,
+            index=index_of(THYROID_TYPES, "thyroid_type") or 0,
+            help="Used only when Thyroid Condition is Yes."
+        )
+
+        allergies = st.text_input(
+            "Known Allergies (optional)",
+            value=old.get("allergies", ""),
+            max_chars=300
+        )
+
+        lifestyle = st.text_area(
+            "Lifestyle Habits (optional)",
+            value=old.get("lifestyle", ""),
+            max_chars=500,
+            placeholder="Sleep, diet, exercise, smoking, alcohol..."
+        )
+
+        st.subheader("💬 Today's Concern")
+
+        concern = st.text_area(
+            "Current Symptoms or Health Concern *",
+            value=old.get("concern", ""),
+            max_chars=1000
+        )
+
+        submitted = st.form_submit_button(
+            "Start Chatting ➜"
+        )
+
+    if not submitted:
+        return
+
+    profile = {
+
+        "name": " ".join(name.split()),
+
+        "age": int(age) if age is not None else None,
+
+        "email": email.strip(),
+
+        "gender": gender or "",
+
+        "occupation": occupation.strip(),
+
+        "height": height,
+
+        "weight": weight,
+
+        "conditions": conditions.strip(),
+
+        "thyroid": thyroid,
+
+        "thyroid_type": (
+            thyroid_type
+            if thyroid == "Yes"
+            else "Not Applicable"
+        ),
+
+        "allergies": allergies.strip(),
+
+        "lifestyle": lifestyle.strip(),
+
+        "concern": concern.strip()
+    }
+
+    errors = validate_profile(profile)
+
+    if errors:
+
+        st.error(
+            "Please fix the following:\n\n"
+            + "\n".join(f"- {e}" for e in errors)
+        )
+
+        return
+
+    st.session_state.profile = profile
+
+    st.session_state.page = "chat"
+
+    st.rerun()
+
+def sidebar(profile):
+
+    rows = [
+
+        ("Name", profile["name"]),
+        ("Age", profile["age"]),
+        ("Email", profile["email"]),
+        ("Gender", profile["gender"]),
+        ("Occupation", profile["occupation"]),
+        ("Height (cm)", profile["height"]),
+        ("Weight (kg)", profile["weight"]),
+        ("Conditions", profile["conditions"]),
+        ("Thyroid", profile["thyroid"]),
+        ("Thyroid type", profile["thyroid_type"]),
+        ("Allergies", profile["allergies"]),
+        ("Lifestyle", profile["lifestyle"]),
+        ("Concern", profile["concern"])
+    ]
+
+    card = "<br>".join(
+
+        f"<b>{k}:</b> {html.escape(str(v))}"
+
+        for k, v in rows
+
+        if v not in (None, "")
+
+    )
+
+    with st.sidebar:
+
+        st.markdown("### 🧑‍⚕️ Your Profile")
+
+        st.markdown(
+            f'<div class="card">{card}</div>',
+            unsafe_allow_html=True
+        )
+
+        st.button(
+            "✏️ Edit Personal Details",
+            on_click=edit_details
+        )
+
+        st.button(
+            "➕ New Chat",
+            on_click=start_new_chat
+        )
+
+        st.button(
+            "🧹 Clear Chat",
+            on_click=clear_chat
+        )
+
+        if len(st.session_state.chats) > 1:
+
+            st.markdown("#### 🗂️ This Session's Chats")
+
+            for i, chat in enumerate(
+                st.session_state.chats
+            ):
+
+                first = (
+                    chat["messages"][0]["content"]
+                    if chat["messages"]
+                    else "Empty chat"
+                )
+
+                label = first[:28] + (
+                    "..." if len(first) > 28 else ""
+                )
+
+                marker = (
+                    "🟢"
+                    if i == st.session_state.current
+                    else "💬"
+                )
+
+                st.button(
+                    f"{marker} {i + 1}. {label}",
+                    key=f"chat_{i}",
+                    on_click=open_chat,
+                    args=(i,)
+                )
+
+        configured = (
+            read_setting("GROQ_MODEL")
+            or DEFAULT_MODEL
+        )
+
+        options = [configured] + [
+            m for m in MODELS if m != configured
+        ]
+
+        model = st.selectbox(
+            "🤖 AI Model",
+            options
+        )
+
+        st.button(
+            "🗑️ End Session & Erase My Data",
+            on_click=erase_everything
+        )
+
+        st.caption(DISCLAIMER)
+
+    return model
+
+
+def render_message(index, message):
+
+    role = message["role"]
+
+    with st.container(key=f"msg_{role}_{index}"):
+
+        with st.chat_message(
+            role,
+            avatar="🧑" if role == "user" else "🩺"
+        ):
+
+            st.markdown(message["content"])
+
+    if message.get("alert"):
+
+        show_alert(message["alert"])
+
+
+def chat_page():
+
+    profile = st.session_state.profile
+
+    model = sidebar(profile)
+
+    hero(
+        "🩺 MediCare AI",
+        "General health information and thyroid education"
+    )
+
+    disclaimer()
+
+    chat = current_chat()
+
+    messages = chat["messages"]
+
+    welcome = (
+
+        f"Hello **{profile['name']}**! 👋 "
+        "I'm MediCare AI. I can explain symptoms, "
+        "conditions and thyroid health in simple language. "
+        "I can't diagnose or prescribe. "
+        "What would you like to know?"
+    )
+
+    render_message(
+        "welcome",
+        {
+            "role": "assistant",
+            "content": welcome
+        }
+    )
+
+    concern_alert = detect_urgency(
+        profile["concern"]
+    )
+
+    if concern_alert:
+
+        show_alert(concern_alert)
+
+    if not messages:
+
+        cols = st.columns(2)
+
+        QUICK_QUESTIONS = [
+
+            "Explain my health concern in simple words",
+
+            "What are thyroid function tests (TSH, T3, T4)?",
+
+            "Can thyroid problems cause fatigue or hair loss?",
+
+            "What should I ask my doctor?"
+        ]
+
+        for i, question in enumerate(QUICK_QUESTIONS):
+
+            cols[i % 2].button(
+                question,
+                key=f"quick_{i}",
+                on_click=add_user_message,
+                args=(question,)
+            )
+
+    for i, message in enumerate(messages):
+
+        render_message(
+            f"{st.session_state.current}_{i}",
+            message
+        )
+
+    api_key = read_setting("GROQ_API_KEY")
+
+    if not api_key:
+
+        st.warning(
+            "GROQ_API_KEY is not set. Add it, "
+            "then restart the app."
+        )
+
+    typed = st.chat_input(
+        "Ask a health question...",
+        max_chars=MAX_INPUT_CHARS
+    )
+
+    if typed and typed.strip():
+
+        add_user_message(typed)
+
+        st.rerun()
+
+    if chat["error"]:
+
+        st.error(chat["error"])
+
+        st.button(
+            "🔁 Retry",
+            on_click=retry
+        )
+
+        return
+
+    if (
+        api_key
+        and messages
+        and messages[-1]["role"] == "user"
+    ):
+
+        try:
+
+            with st.container(key="msg_assistant_live"):
+
+                with st.chat_message(
+                    "assistant",
+                    avatar="🩺"
+                ):
+
+                    with st.spinner("Thinking..."):
+
+                        reply = st.write_stream(
+                            stream_reply(
+                                api_key,
+                                model,
+                                profile,
+                                messages
+                            )
+                        )
+
+            if not isinstance(reply, str) or not reply.strip():
+
+                raise ValueError("empty reply")
+
+            messages.append({
+
+                "role": "assistant",
+                "content": reply
+
+            })
+
+        except Exception as exc:
+
+            chat["error"] = friendly_error(exc)
+
+        st.rerun()
+
+# Medical disclaimer
+
+DISCLAIMER = (
+    "MediCare AI provides general health education only. "
+    "It cannot diagnose, prescribe or replace a qualified "
+    "healthcare professional, and it can make mistakes. "
+    "In an emergency, call your local emergency number."
+)
+
+
+def main():
+
+    st.set_page_config(
+        page_title="MediCare AI",
+        page_icon="🩺",
+        layout="centered"
+    )
+
+    init_state()
+
+    load_css()
+
+    if (
+        st.session_state.page == "chat"
+        and st.session_state.profile
+    ):
+
+        chat_page()
+
+    else:
+
+        details_page()
+
+
+if __name__ == "__main__":
+
+    main()
