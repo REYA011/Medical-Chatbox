@@ -1,10 +1,17 @@
 # -*- coding: utf-8 -*-
 """MediCare AI - run with: streamlit run app.py"""
 
+# -*- coding: utf-8 -*-
+
 import html
 import os
 import re
 import unicodedata
+import smtplib
+
+from io import BytesIO
+from datetime import datetime
+from email.message import EmailMessage
 
 import streamlit as st
 
@@ -16,6 +23,21 @@ from groq import (
     RateLimitError
 )
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import (
+    getSampleStyleSheet,
+    ParagraphStyle
+)
+from reportlab.lib.enums import TA_CENTER
+
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle
+)
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 MODELS = [
@@ -1445,19 +1467,3 @@ if __name__ == "__main__":
 
     main()
 
-import smtplib
-from io import BytesIO
-from datetime import datetime
-from email.message import EmailMessage
-
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER
-from reportlab.platypus import (
-    SimpleDocTemplate,
-    Paragraph,
-    Spacer,
-    Table,
-    TableStyle
-)
