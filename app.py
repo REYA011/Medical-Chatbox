@@ -1290,40 +1290,6 @@ def chat_page():
                 st.error(
                     f"Unable to send the report: {exc}"
                 )
-```
-
-## Step 6 – Configure Gmail in Streamlit Secrets
-
-For sending emails, we need Gmail credentials.
-
-### 6.1 Create a Gmail App Password
-
-1. Open <Link url="https://myaccount.google.com/security" title="Google Account Security"/>.
-2. Enable 2-Step Verification if it isn't enabled.
-3. Open <Link url="https://myaccount.google.com/apppasswords" title="Google App Passwords"/>.
-4. Generate an app password for MediCare AI.
-5. Copy the 16-character password.
-
-### 6.2 Add these secrets in Streamlit
-
-Open your Streamlit app → Settings → Secrets.
-
-Add:
-
-```toml
-GROQ_API_KEY = "your_existing_groq_key"
-
-GMAIL_ADDRESS = "your_gmail@gmail.com"
-
-GMAIL_APP_PASSWORD = "your_16_character_app_password"
-```
-
-Do not upload these credentials to GitHub.
-
-## Step 7 – Final GitHub changes
-
-Your repository should now contain:
-
 <box border radius="lg" padding={3} gap={2}>
   <row align="center" gap={2}>
     <icon name="folder" color="#E5A000"/>
@@ -1338,10 +1304,6 @@ Your repository should now contain:
     `requirements.txt` <badge color="success">Updated</badge>
   </row>
 </box>
-
-Commit both files. Streamlit should automatically redeploy your application.
-
-## Expected result
 
 <box border radius="xl" padding={3} gap={3}>
   <row align="center" justify="between">
@@ -1370,16 +1332,6 @@ Commit both files. Streamlit should automatically redeploy your application.
   </box>
   <caption>Illustrative preview of the new feature.</caption>
 </box>
-
-**One privacy point:** The PDF contains sensitive personal and health information. Only send it to an email address approved by the patient.
-
----
-
-### Let's implement and test!
-
-Start with Steps 1–3, then tell me once you've added the PDF generation function.
-
-I'll help you check for errors before we proceed to email integration. We don't want to break the working chatbot! ❤️
 
     api_key = read_setting("GROQ_API_KEY")
 
