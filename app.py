@@ -594,7 +594,6 @@ def init_appointment_db():
             patient_id INTEGER NOT NULL,
             appointment_date TEXT NOT NULL,
             appointment_time TEXT NOT NULL,
-            reason TEXT,
             status TEXT NOT NULL DEFAULT 'Booked',
             FOREIGN KEY(patient_id)
                 REFERENCES patients(patient_id),
@@ -624,13 +623,12 @@ def get_booked_slots(selected_date):
 
 def book_appointment(
     name, age, email,
-    selected_date, selected_time, reason
+    selected_date, selected_time
 ):
 
     conn = sqlite3.connect(DB_PATH)
 
     try:
-
         conn.execute("BEGIN IMMEDIATE")
 
         conn.execute("""
@@ -651,29 +649,23 @@ def book_appointment(
 
         conn.execute("""
             INSERT INTO appointments
-            (patient_id, appointment_date,
-             appointment_time, reason)
-            VALUES (?, ?, ?, ?)
+            (patient_id, appointment_date, appointment_time)
+            VALUES (?, ?, ?)
         """, (
             patient_id,
             selected_date,
-            selected_time,
-            reason
+            selected_time
         ))
 
         conn.commit()
-
         return True
 
     except sqlite3.IntegrityError:
-
         conn.rollback()
         return False
 
     finally:
-
         conn.close()
-
 # ================= APPOINTMENT EMAIL =================
 
 def send_appointment_email(
@@ -1531,10 +1523,6 @@ def chat_page():
                 available_slots
             )
 
-            appointment_reason = st.text_input(
-                "Reason for Appointment"
-            )
-
             appointment_consent = st.checkbox(
                 "I confirm that I want to book "
                 "this appointment and receive "
@@ -1563,7 +1551,6 @@ def chat_page():
                         profile["email"],
                         selected_date,
                         appointment_time,
-                        appointment_reason
                     )
 
                 if booked:
