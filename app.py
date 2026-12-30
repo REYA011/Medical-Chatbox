@@ -8,6 +8,8 @@ import os
 import re
 import unicodedata
 import smtplib
+import sqlite3
+from datetime import date
 
 from io import BytesIO
 from datetime import datetime
@@ -558,7 +560,169 @@ MediCare AI
         server.starttls()
         server.login(sender_email, app_password)
         server.send_message(message)
+    
+# ================= APPOINTMENT DATABASE =================
 
+DB_PATH = "medicare_ai.db"
+
+APPOINTMENT_SLOTS = [
+    "09:00 AM", "09:30 AM",
+    "10:00 AM", "10:30 AM",
+    "11:00 AM", "11:30 AM",
+    "02:00 PM", "02:30 PM",
+    "03:00 PM", "03:30 PM",
+    "04:00 PM", "04:30 PM"
+]
+
+
+def init_appointment_db():
+
+    conn = sqlite3.connect(DB_PATH)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS patients (
+            patient_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_name TEXT NOT NULL,
+            age INTEGER,
+            email TEXT NOT NULL UNIQUE
+        )
+    """)
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS appointments (
+            appointment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            patient_id INTEGER NOT NULL,
+            appointment_date TEXT NOT NULL,
+            appointment_time TEXT NOT NULL,
+            reason TEXT,
+            status TEXT NOT NULL DEFAULT 'Booked',
+            FOREIGN KEY(patient_id)
+                REFERENCES patients(patient_id),
+            UNIQUE(appointment_date, appointment_time)
+        )
+    """)
+
+    conn.commit()
+    conn.close()
+
+
+def get_booked_slots(selected_date):
+
+    conn = sqlite3.connect(DB_PATH)
+
+    rows = conn.execute("""
+        SELECT appointment_time
+        FROM appointments
+        WHERE appointment_date = ?
+        AND status = 'Booked'
+    """, (selected_date,)).fetchall()
+
+    conn.close()
+
+    return [row[0] for row in rows]
+
+
+def book_appointment(
+    name, age, email,
+    selected_date, selected_time, reason
+):
+
+    conn = sqlite3.connect(DB_PATH)
+
+    try:
+
+        conn.execute("BEGIN IMMEDIATE")
+
+        conn.execute("""
+            INSERT INTO patients
+            (full_name, age, email)
+            VALUES (?, ?, ?)
+            ON CONFLICT(email)
+            DO UPDATE SET
+                full_name = excluded.full_name,
+                age = excluded.age
+        """, (name, age, email))
+
+        patient_id = conn.execute("""
+            SELECT patient_id
+            FROM patients
+            WHERE email = ?
+        """, (email,)).fetchone()[0]
+
+        conn.execute("""
+            INSERT INTO appointments
+            (patient_id, appointment_date,
+             appointment_time, reason)
+            VALUES (?, ?, ?, ?)
+        """, (
+            patient_id,
+            selected_date,
+            selected_time,
+            reason
+        ))
+
+        conn.commit()
+
+        return True
+
+    except sqlite3.IntegrityError:
+
+        conn.rollback()
+        return False
+
+    finally:
+
+        conn.close()
+
+# ================= APPOINTMENT EMAIL =================
+
+def send_appointment_email(
+    receiver_email,
+    patient_name,
+    appointment_date,
+    appointment_time
+):
+
+    sender_email = read_setting("GMAIL_ADDRESS")
+    app_password = read_setting("GMAIL_APP_PASSWORD")
+
+    if not sender_email or not app_password:
+        raise ValueError(
+            "Gmail credentials are missing in Streamlit Secrets."
+        )
+
+    if not valid_email(receiver_email):
+        raise ValueError("Invalid patient email address.")
+
+    message = EmailMessage()
+
+    message["Subject"] = "MediCare AI - Appointment Confirmation"
+    message["From"] = sender_email
+    message["To"] = receiver_email
+
+    message.set_content(f"""
+Hello {patient_name},
+
+Your appointment has been successfully booked.
+
+Appointment Date: {appointment_date}
+Appointment Time: {appointment_time}
+
+Please arrive on time for your appointment.
+
+Thank you for using MediCare AI.
+
+Regards,
+MediCare AI
+""")
+
+    with smtplib.SMTP(
+        "smtp.gmail.com", 587, timeout=30
+    ) as server:
+
+        server.starttls()
+        server.login(sender_email, app_password)
+        server.send_message(message)
 
 def new_chat_record():
 
@@ -1314,6 +1478,129 @@ def chat_page():
                 )
 
     api_key = read_setting("GROQ_API_KEY")
+    
+    st.divider()
+
+    st.subheader("Book a Doctor Appointment")
+
+    st.write(
+        "Choose an available date and time "
+        "to book your appointment."
+    )
+
+    appointment_date = st.date_input(
+        "Appointment Date",
+        min_value=date.today(),
+        key="appointment_date"
+    )
+
+    selected_date = appointment_date.strftime("%Y-%m-%d")
+
+    booked_slots = get_booked_slots(selected_date)
+
+    available_slots = [
+        slot for slot in APPOINTMENT_SLOTS
+        if slot not in booked_slots
+    ]
+
+    if not available_slots:
+
+        st.warning(
+            "No appointments available on this date. "
+            "Please select another date."
+        )
+
+    else:
+
+        with st.form("appointment_booking_form"):
+
+            st.text_input(
+                "Patient Name",
+                value=profile["name"],
+                disabled=True
+            )
+
+            st.text_input(
+                "Patient Email",
+                value=profile["email"],
+                disabled=True
+            )
+
+            appointment_time = st.selectbox(
+                "Available Time Slots",
+                available_slots
+            )
+
+            appointment_reason = st.text_input(
+                "Reason for Appointment"
+            )
+
+            appointment_consent = st.checkbox(
+                "I confirm that I want to book "
+                "this appointment and receive "
+                "confirmation by email."
+            )
+
+            book_button = st.form_submit_button(
+                "Confirm Appointment"
+            )
+
+        if book_button:
+
+            if not appointment_consent:
+
+                st.warning(
+                    "Please confirm your consent."
+                )
+
+            else:
+
+                with st.spinner("Booking appointment..."):
+
+                    booked = book_appointment(
+                        profile["name"],
+                        profile["age"],
+                        profile["email"],
+                        selected_date,
+                        appointment_time,
+                        appointment_reason
+                    )
+
+                if booked:
+
+                    st.success(
+                        "Appointment booked successfully!"
+                    )
+
+                    try:
+
+                        send_appointment_email(
+                            profile["email"],
+                            profile["name"],
+                            appointment_date.strftime("%d-%m-%Y"),
+                            appointment_time
+                        )
+
+                        st.success(
+                            "Appointment confirmation "
+                            "sent to your email!"
+                        )
+
+                    except Exception as exc:
+
+                        st.warning(
+                            "Appointment booked, but email "
+                            f"could not be sent: {exc}"
+                        )
+
+                else:
+
+                    st.error(
+                        "This time slot was just booked "
+                        "by another patient. "
+                        "Please select another slot."
+                    )
+
 
     if not api_key:
 
@@ -1406,7 +1693,8 @@ def main():
     )
 
     init_state()
-
+    init_appointment_db()
+    
     load_css()
 
     if (
