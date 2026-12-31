@@ -1363,43 +1363,45 @@ def chat_page():
                          selected_date,
                          appointment_time,
                     )
-                   
+
+                
                 if token_number is not None:
 
-    st.success(
-        "Appointment booked successfully!"
-    )
+                    st.success(
+                        "Appointment booked successfully!"
+                    )
 
-    st.info(
-        f"Your Appointment Queue Token: {token_number}"
-    )
+                    st.info(
+                        f"Your Appointment Queue Token: {token_number}"
+                    )
 
-    try:
+                    try:
 
-        send_appointment_email(
-            profile["email"],
-            profile["name"],
-            appointment_date.strftime("%d-%m-%Y"),
-            appointment_time
-        )
+                        send_appointment_email(
+                            profile["email"],
+                            profile["name"],
+                            appointment_date.strftime("%d-%m-%Y"),
+                            appointment_time,
+                            token_number
+                        )
 
-        st.success(
-            "Appointment confirmation sent to your email!"
-        )
+                        st.success(
+                            "Appointment confirmation sent to your email!"
+                        )
 
-    except Exception as exc:
+                    except Exception as exc:
 
-        st.warning(
-            f"Appointment booked, but email could not be sent: {exc}"
-        )
+                        st.warning(
+                            f"Appointment booked, but email could not be sent: {exc}"
+                        )
 
-else:
+                else:
 
-    st.error(
-        "No appointment slots available for this date, "
-        "or the selected time was already booked. "
-        "Please select another date or time."
-    )
+                    st.error(
+                        "No appointment slots available for this date, "
+                        "or the selected time was already booked. "
+                        "Please select another date or time."
+                    )
 
     if not api_key:
 
