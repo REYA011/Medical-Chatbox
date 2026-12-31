@@ -290,59 +290,7 @@ def friendly_error(exc):
 
         return f"Groq error: {exc.status_code}"
 
-    return "Something went wrong. Please try again."
-
-
-    
-def send_report_email(receiver_email, pdf_data):
-
-    sender_email = read_setting("GMAIL_ADDRESS")
-    app_password = read_setting("GMAIL_APP_PASSWORD")
-
-    if not sender_email or not app_password:
-        raise ValueError(
-            "Gmail credentials are missing in Streamlit Secrets."
-        )
-
-    if not valid_email(receiver_email):
-        raise ValueError("Enter a valid receiver email address.")
-
-    message = EmailMessage()
-
-    message["Subject"] = "Your MediCare AI Medical Report"
-    message["From"] = sender_email
-    message["To"] = receiver_email
-
-    message.set_content(
-        """
-Hello,
-
-Please find your requested MediCare AI medical report attached.
-
-The report contains your personal information and chatbot
-conversation record.
-
-This report is for general informational purposes only.
-It is not a medical diagnosis or a substitute for professional
-medical advice.
-
-Regards,
-MediCare AI
-        """
-    )
-
-    message.add_attachment(
-        pdf_data,
-        maintype="application",
-        subtype="pdf",
-        filename="MediCare_AI_Medical_Report.pdf"
-    )
-
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
-        server.starttls()
-        server.login(sender_email, app_password)
-        server.send_message(message)
-    
+    return "Something went wrong. Please try again."  
 # ================= APPOINTMENT DATABASE =================
 
 DB_PATH = "medicare_ai.db"
