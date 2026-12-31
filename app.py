@@ -1340,50 +1340,50 @@ def chat_page():
             else:
 
                 with st.spinner("Booking appointment..."):
-
-                    booked = book_appointment(
-                        profile["name"],
-                        profile["age"],
-                        profile["email"],
-                        selected_date,
-                        appointment_time,
+                    token_number = book_appointment(
+                         profile["name"],
+                         profile["age"],
+                         profile["email"],
+                         selected_date,
+                         appointment_time,
                     )
+                   
+                if token_number is not None:
 
-                if booked:
+    st.success(
+        "Appointment booked successfully!"
+    )
 
-                    st.success(
-                        "Appointment booked successfully!"
-                    )
+    st.info(
+        f"Your Appointment Queue Token: {token_number}"
+    )
 
-                    try:
+    try:
 
-                        send_appointment_email(
-                            profile["email"],
-                            profile["name"],
-                            appointment_date.strftime("%d-%m-%Y"),
-                            appointment_time
-                        )
+        send_appointment_email(
+            profile["email"],
+            profile["name"],
+            appointment_date.strftime("%d-%m-%Y"),
+            appointment_time
+        )
 
-                        st.success(
-                            "Appointment confirmation "
-                            "sent to your email!"
-                        )
+        st.success(
+            "Appointment confirmation sent to your email!"
+        )
 
-                    except Exception as exc:
+    except Exception as exc:
 
-                        st.warning(
-                            "Appointment booked, but email "
-                            f"could not be sent: {exc}"
-                        )
+        st.warning(
+            f"Appointment booked, but email could not be sent: {exc}"
+        )
 
-                else:
+else:
 
-                    st.error(
-                        "This time slot was just booked "
-                        "by another patient. "
-                        "Please select another slot."
-                    )
-
+    st.error(
+        "No appointment slots available for this date, "
+        "or the selected time was already booked. "
+        "Please select another date or time."
+    )
 
     if not api_key:
 
