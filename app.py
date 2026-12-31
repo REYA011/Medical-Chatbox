@@ -296,15 +296,15 @@ def friendly_error(exc):
 DB_PATH = "medicare_ai.db"
 
 APPOINTMENT_SLOTS = [
-    "09:00 AM", "09:30 AM",
-    "10:00 AM", "10:30 AM",
-    "11:00 AM", "11:30 AM",
-    "02:00 PM", "02:30 PM",
-    "03:00 PM", "03:30 PM",
-    "04:00 PM", "04:30 PM"
+    "09:00 AM", "09:25 AM",
+    "09:50 AM", "10:15 AM",
+    "10:40 AM", "11:05 AM",
+    "11:30 AM", "11:55 AM",
+    "02:00 PM", "02:25 PM",
+    "02:50 PM", "03:15 PM",
+    "03:40 PM", "04:05 PM",
+    "04:30 PM"
 ]
-
-
 def init_appointment_db():
 
     conn = sqlite3.connect(DB_PATH)
