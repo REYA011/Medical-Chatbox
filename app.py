@@ -1119,7 +1119,7 @@ def render_message(index, message):
             st.markdown(message["content"])
 
     if message.get("alert"):
-
+        
         show_alert(message["alert"])
 
 
