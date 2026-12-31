@@ -519,25 +519,7 @@ def send_appointment_email(
     message["From"] = sender_email
     message["To"] = receiver_email
 
-    message.set_content(f"""
-Hello {patient_name},
-
-Your appointment has been successfully booked.
-
-Appointment Date: {appointment_date}
-Appointment Time: {appointment_time}
-
-Your Queue Token Number: {token_number}
-
-Please arrive on time for your appointment.
-
-Thank you for using MediCare AI.
-
-Regards,
-MediCare AI
-""")
-
-    with smtplib.SMTP(
+        with smtplib.SMTP(
         "smtp.gmail.com", 587, timeout=30
     ) as server:
 
