@@ -498,7 +498,8 @@ def send_appointment_email(
     receiver_email,
     patient_name,
     appointment_date,
-    appointment_time
+    appointment_time,
+    token_number
 ):
 
     sender_email = read_setting("GMAIL_ADDRESS")
@@ -526,6 +527,8 @@ Your appointment has been successfully booked.
 Appointment Date: {appointment_date}
 Appointment Time: {appointment_time}
 
+Your Queue Token Number: {token_number}
+
 Please arrive on time for your appointment.
 
 Thank you for using MediCare AI.
@@ -541,7 +544,6 @@ MediCare AI
         server.starttls()
         server.login(sender_email, app_password)
         server.send_message(message)
-
 def new_chat_record():
 
     return {
