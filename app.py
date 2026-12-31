@@ -350,17 +350,104 @@ def get_booked_slots(selected_date):
 
     return [row[0] for row in rows]
 
-
 def book_appointment(
     name, age, email,
     selected_date, selected_time
 ):
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
 
     try:
+        # Add token_number column if it does not exist
         conn.execute("BEGIN IMMEDIATE")
 
+        columns = {
+            row[1]
+            for row in conn.execute(
+                "PRAGMA table_info(appointments)"
+            ).fetchall()
+        }
+
+        if "token_number" not in columns:
+
+            conn.execute("""
+                ALTER TABLE appointments
+                ADD COLUMN token_number INTEGER
+            """)
+
+            # Assign tokens to existing appointments
+            dates = conn.execute("""
+                SELECT DISTINCT appointment_date
+                FROM appointments
+            """).fetchall()
+
+            for (appointment_date,) in dates:
+
+                old_appointments = conn.execute("""
+                    SELECT appointment_id
+                    FROM appointments
+                    WHERE appointment_date = ?
+                    ORDER BY appointment_id
+                """, (appointment_date,)).fetchall()
+
+                for number, (appointment_id,) in enumerate(
+                    old_appointments, start=1
+                ):
+
+                    if number <= 15:
+                        conn.execute("""
+                            UPDATE appointments
+                            SET token_number = ?
+                            WHERE appointment_id = ?
+                        """, (number, appointment_id))
+
+        conn.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS
+            idx_appointment_date_token
+            ON appointments(appointment_date, token_number)
+        """)
+
+        conn.commit()
+
+        # Start a protected booking transaction
+        conn.execute("BEGIN IMMEDIATE")
+
+        # Check daily booking limit
+        daily_count = conn.execute("""
+            SELECT COUNT(*)
+            FROM appointments
+            WHERE appointment_date = ?
+        """, (selected_date,)).fetchone()[0]
+
+        if daily_count >= 15:
+            conn.rollback()
+            return None
+
+        # Find the next available token
+        used_tokens = {
+            row[0]
+            for row in conn.execute("""
+                SELECT token_number
+                FROM appointments
+                WHERE appointment_date = ?
+                AND token_number IS NOT NULL
+            """, (selected_date,)).fetchall()
+        }
+
+        token_number = next(
+            (
+                number
+                for number in range(1, 16)
+                if number not in used_tokens
+            ),
+            None
+        )
+
+        if token_number is None:
+            conn.rollback()
+            return None
+
+        # Save patient information
         conn.execute("""
             INSERT INTO patients
             (full_name, age, email)
@@ -377,25 +464,34 @@ def book_appointment(
             WHERE email = ?
         """, (email,)).fetchone()[0]
 
+        # Save appointment with token number
         conn.execute("""
             INSERT INTO appointments
-            (patient_id, appointment_date, appointment_time)
-            VALUES (?, ?, ?)
+            (
+                patient_id,
+                appointment_date,
+                appointment_time,
+                token_number
+            )
+            VALUES (?, ?, ?, ?)
         """, (
             patient_id,
             selected_date,
-            selected_time
+            selected_time,
+            token_number
         ))
 
         conn.commit()
-        return True
+
+        return token_number
 
     except sqlite3.IntegrityError:
         conn.rollback()
-        return False
+        return None
 
     finally:
         conn.close()
+
 # ================= APPOINTMENT EMAIL =================
 
 def send_appointment_email(
