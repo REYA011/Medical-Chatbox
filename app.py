@@ -634,6 +634,7 @@ def retry():
 
     current_chat()["error"] = None
 
+
 def load_css():
 
     st.markdown("""
@@ -795,11 +796,24 @@ def load_css():
         box-shadow: 0 4px 15px rgba(99,102,241,0.08);
     }
 
-    /* Chat input */
+    /* Chat input - visibility fix */
     [data-testid="stChatInput"] {
-        background: white;
-        border: 2px solid #a5b4fc;
+        background: #FFFFFF !important;
+        border: 2px solid #a5b4fc !important;
         border-radius: 16px;
+    }
+
+    [data-testid="stChatInput"] textarea {
+        color: #172554 !important;
+        -webkit-text-fill-color: #172554 !important;
+        caret-color: #7c3aed !important;
+        background: #FFFFFF !important;
+    }
+
+    [data-testid="stChatInput"] textarea::placeholder {
+        color: #64748b !important;
+        -webkit-text-fill-color: #64748b !important;
+        opacity: 1 !important;
     }
 
     [data-testid="stAlert"] {
@@ -821,7 +835,7 @@ def load_css():
     }
     </style>
     """, unsafe_allow_html=True)
-
+    
 def hero(title, subtitle):
 
     st.markdown(
