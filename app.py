@@ -159,9 +159,6 @@ def validate_profile(p):
     ):
         errors.append("Select your thyroid type.")
 
-    if len(p["concern"]) < 3:
-        errors.append("Enter your current health concern.")
-
     return errors
 
 def read_setting(name):
