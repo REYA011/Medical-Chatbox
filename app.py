@@ -796,23 +796,22 @@ def disclaimer():
         f'{DISCLAIMER}</div>',
         unsafe_allow_html=True
     )
-
 def details_page():
 
     old = st.session_state.profile or {}
 
     hero(
-        "🩺 MediCare AI",
-        "Your health education assistant. Tell us a little about you."
+        "MediCare AI",
+        "Your personal healthcare information assistant"
     )
 
     disclaimer()
 
     st.info(
-        "No account or database is required. "
-        "Your details stay in this session's memory. "
-        "Health details and messages are sent to Groq API "
-        "for generating responses. Name and email are not sent."
+        "Please provide essential patient information. "
+        "Your health details and chat messages are sent to "
+        "Groq API to generate responses. "
+        "Your name and email are not included in the chatbot prompt."
     )
 
     def index_of(options, key):
@@ -825,7 +824,7 @@ def details_page():
 
     with st.form("patient_form"):
 
-        st.subheader("👤 Personal Information")
+        st.subheader("Patient Information")
 
         st.caption("Fields marked * are required.")
 
@@ -842,7 +841,7 @@ def details_page():
             min_value=1,
             max_value=120,
             step=1,
-            value=old.get("age")
+            value=old.get("age") or 18
         )
 
         email = c1.text_input(
@@ -851,59 +850,46 @@ def details_page():
             max_chars=254
         )
 
-        gender = c2.selectbox(
-            "Gender (optional)",
-            GENDERS,
-            index=index_of(GENDERS, "gender"),
-            placeholder="Select"
-        )
+        st.divider()
 
-        occupation = st.text_input(
-            "Occupation (optional)",
-            value=old.get("occupation", ""),
-            max_chars=80
-        )
+        st.subheader("Thyroid Information")
 
-        c3, c4 = st.columns(2)
-
-        height = c3.number_input(
-            "Height in cm (optional)",
-            min_value=30.0,
-            max_value=250.0,
-            value=old.get("height"),
-            step=1.0
-        )
-
-        weight = c4.number_input(
-            "Weight in kg (optional)",
-            min_value=2.0,
-            max_value=300.0,
-            value=old.get("weight"),
-            step=1.0
-        )
-
-        st.subheader("📋 Medical Background")
-
-        conditions = st.text_area(
-            "Existing Medical Conditions (optional)",
-            value=old.get("conditions", ""),
-            max_chars=500
-        )
-
-        c5, c6 = st.columns(2)
-
-        thyroid = c5.selectbox(
-            "Thyroid Condition *",
+        thyroid = st.selectbox(
+            "Have you been diagnosed with a thyroid condition? *",
             THYROID_STATUS,
             index=index_of(THYROID_STATUS, "thyroid"),
             placeholder="Select"
         )
 
-        thyroid_type = c6.selectbox(
-            "Thyroid Type",
-            THYROID_TYPES,
-            index=index_of(THYROID_TYPES, "thyroid_type") or 0,
-            help="Used only when Thyroid Condition is Yes."
+        if thyroid == "Yes":
+
+            thyroid_type = st.selectbox(
+                "Thyroid Type *",
+                THYROID_TYPES,
+                index=index_of(
+                    THYROID_TYPES,
+                    "thyroid_type"
+                ) or 0
+            )
+
+        else:
+
+            thyroid_type = "Not Applicable"
+
+        st.divider()
+
+        st.subheader("Medical Background")
+
+        conditions = st.text_area(
+            "Other Existing Medical Conditions (optional)",
+            value=old.get("conditions", ""),
+            max_chars=500
+        )
+
+        medications = st.text_input(
+            "Current Medications (optional)",
+            value=old.get("medications", ""),
+            max_chars=300
         )
 
         allergies = st.text_input(
@@ -912,23 +898,9 @@ def details_page():
             max_chars=300
         )
 
-        lifestyle = st.text_area(
-            "Lifestyle Habits (optional)",
-            value=old.get("lifestyle", ""),
-            max_chars=500,
-            placeholder="Sleep, diet, exercise, smoking, alcohol..."
-        )
-
-        st.subheader("💬 Today's Concern")
-
-        concern = st.text_area(
-            "Current Symptoms or Health Concern *",
-            value=old.get("concern", ""),
-            max_chars=1000
-        )
-
         submitted = st.form_submit_button(
-            "Start Chatting ➜"
+            "Continue to Chat",
+            use_container_width=True
         )
 
     if not submitted:
@@ -942,29 +914,27 @@ def details_page():
 
         "email": email.strip(),
 
-        "gender": gender or "",
+        "thyroid": thyroid or "",
 
-        "occupation": occupation.strip(),
-
-        "height": height,
-
-        "weight": weight,
+        "thyroid_type": thyroid_type,
 
         "conditions": conditions.strip(),
 
-        "thyroid": thyroid,
-
-        "thyroid_type": (
-            thyroid_type
-            if thyroid == "Yes"
-            else "Not Applicable"
-        ),
+        "medications": medications.strip(),
 
         "allergies": allergies.strip(),
 
-        "lifestyle": lifestyle.strip(),
+        "concern": "",
 
-        "concern": concern.strip()
+        "gender": "",
+
+        "occupation": "",
+
+        "height": None,
+
+        "weight": None,
+
+        "lifestyle": ""
     }
 
     errors = validate_profile(profile)
