@@ -1210,76 +1210,7 @@ def chat_page():
             message
         )
         
-    # Medical Report Section
 
-    st.divider()
-
-    st.subheader("📄 Medical Report")
-
-    st.write(
-        "Generate your personal medical report "
-        "and receive it through email."
-    )
-
-    pdf_data = generate_medical_report(
-        profile,
-        messages
-    )
-
-    st.download_button(
-        label="⬇️ Download Medical Report (PDF)",
-        data=pdf_data,
-        file_name="MediCare_AI_Medical_Report.pdf",
-        mime="application/pdf",
-        use_container_width=True
-    )
-
-    st.markdown("### 📧 Send Report to Email")
-
-    receiver_email = st.text_input(
-        "Recipient Email Address",
-        value=profile["email"],
-        key="report_receiver_email"
-    )
-
-    consent = st.checkbox(
-        "I confirm that I want to send my personal "
-        "health information and chatbot conversation "
-        "to this email address.",
-        key="report_email_consent"
-    )
-
-    if st.button(
-        "📨 Send Medical Report",
-        use_container_width=True
-    ):
-
-        if not consent:
-            st.warning(
-                "Please confirm your consent before sending."
-            )
-
-        elif not valid_email(receiver_email):
-            st.error("Please enter a valid email address.")
-
-        else:
-            try:
-                with st.spinner("Sending your medical report..."):
-
-                    send_report_email(
-                        receiver_email.strip(),
-                        pdf_data
-                    )
-
-                st.success(
-                    f"Medical report sent successfully to "
-                    f"{receiver_email}!"
-                )
-
-            except Exception as exc:
-                st.error(
-                    f"Unable to send the report: {exc}"
-                )
 
     api_key = read_setting("GROQ_API_KEY")
     
