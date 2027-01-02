@@ -1382,7 +1382,6 @@ def chat_page():
         and messages
         and messages[-1]["role"] == "user"
     ):
-
         try:
 
             with st.container(key="msg_assistant_live"):
