@@ -494,6 +494,8 @@ def book_appointment(
 
 # ================= APPOINTMENT EMAIL =================
 
+# ================= APPOINTMENT EMAIL =================
+
 def send_appointment_email(
     receiver_email,
     patient_name,
@@ -515,17 +517,47 @@ def send_appointment_email(
 
     message = EmailMessage()
 
-    message["Subject"] = "MediCare AI - Appointment Confirmation"
+    message["Subject"] = "MediCare AI | Appointment Confirmation"
     message["From"] = sender_email
     message["To"] = receiver_email
 
-        with smtplib.SMTP(
+    message.set_content(f"""
+Dear {patient_name},
+
+Thank you for choosing MediCare AI.
+
+We are pleased to confirm that your appointment
+has been successfully scheduled.
+
+APPOINTMENT DETAILS
+--------------------------------
+Patient Name       : {patient_name}
+Appointment Date   : {appointment_date}
+Appointment Time   : {appointment_time}
+Queue Token Number : {token_number}
+--------------------------------
+
+IMPORTANT INFORMATION
+
+1. Kindly arrive a few minutes before your scheduled appointment.
+2. Please keep your appointment details and queue token number for reference.
+3. For any changes to your appointment, please contact the concerned support team.
+
+We appreciate your trust in MediCare AI and look forward to assisting you.
+
+Warm regards,
+MediCare AI Team
+Your Health, Our Priority
+""")
+
+    with smtplib.SMTP(
         "smtp.gmail.com", 587, timeout=30
     ) as server:
 
         server.starttls()
         server.login(sender_email, app_password)
         server.send_message(message)
+
 def new_chat_record():
 
     return {
