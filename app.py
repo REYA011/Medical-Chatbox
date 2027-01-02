@@ -712,6 +712,15 @@ def load_css():
         border: 1.5px solid #c7d2fe !important;
         border-radius: 12px !important;
     }
+    
+.stTextInput input:disabled {
+    color: #172554 !important;
+    -webkit-text-fill-color: #172554 !important;
+    opacity: 1 !important;
+    background: #f8faff !important;
+    cursor: not-allowed !important;
+}
+
 
     .stSelectbox [data-baseweb="select"] {
         background: #f8faff;
